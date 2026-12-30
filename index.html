@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>Minha TV</title>
+<meta name="robots" content="noindex">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Minha TV"><meta name="theme-color" content="#06363a">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#06363a;--deep:#04272a;--ink:#f4fbf8;--soft:#a9cfca;--hot:#ff6b4a;--sun:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1000px;margin:auto;padding:18px 16px 40px}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:12px;padding:0 16px;background:#0d4a4f;cursor:pointer}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style><script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script></head><body><main>
+<style>
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+h1{font-size:26px;line-height:1.05;margin:0}
+.main{background:var(--hot);color:#2b0b03;font-weight:700}
+form{background:var(--deep);border-radius:16px;padding:16px;margin-bottom:14px}
+textarea{display:block;width:100%;height:96px;margin:6px 0 10px;border:2px solid #1c666b;border-radius:12px;background:var(--bg);padding:10px;resize:vertical}
+form div{display:flex;flex-wrap:wrap;gap:8px}
+#msg{margin:10px 0 0;color:var(--sun)}#msg:empty{display:none}
+</style>
+<header><h1>Minha TV</h1><button id="open" class="main" aria-expanded="false">Colar lista</button></header>
+<form id="form" hidden>
+<label for="src">Link ou conteúdo da lista M3U</label>
+<textarea id="src" placeholder="https://… ou #EXTM3U" spellcheck="false" autocapitalize="off"></textarea>
+<div><button class="main">Carregar</button><button type="button" id="br">Brasil</button><button type="button" id="all">Mundo</button></div>
+</form>
+<p id="msg" role="status"></p>
+<style>
+#tv{position:relative;aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:#111;margin-top:12px}
+#v{position:absolute;inset:0;width:100%;height:100%;background:#000}#tv.on #big,#tv.on #tag{display:none}#big,#tag{pointer-events:none}
+#tv i{position:absolute;border-radius:50%;width:62%;aspect-ratio:1;right:-8%;top:-30%;background:#fff3;animation:drift 9s ease-in-out infinite alternate}
+#tv i+i{width:38%;left:-6%;right:auto;top:52%;background:#0002;animation-duration:6s}
+@keyframes drift{to{transform:translate(-22%,18%)}}
+#tv.off{background:#2a3334!important}#tv.off i,#tv.pause i{animation-play-state:paused}#tv.off i{opacity:.2}
+#big{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font-weight:700;font-size:clamp(26px,7vw,60px);line-height:1.05;padding:16px 16px 48px;color:#fff;text-shadow:0 2px 12px #0007;overflow-wrap:anywhere}
+#tag{position:absolute;left:12px;bottom:12px;background:#000a;color:#fff;border-radius:8px;padding:3px 10px;font-size:14px}
+.ctl{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0 20px}.ctl button{padding:0 4px}
+#fav[aria-pressed=true]{background:var(--sun);color:#332700;font-weight:700}
+</style>
+<section id="tv" aria-label="Player"><video id="v" playsinline controls></video><div id="big"></div><span id="tag"></span></section>
+<div class="ctl"><button id="prev">Anterior</button><button id="play">Assistir</button><button id="next">Próximo</button><button id="fav" aria-pressed="false">Favoritar</button></div>
+<style>
+#q{width:100%;height:48px;border:2px solid #1c666b;border-radius:12px;background:var(--deep);padding:0 14px}
+#cats{display:flex;gap:8px;overflow-x:auto;padding:12px 2px}#cats button{flex:none}
+#cats [aria-pressed=true]{background:var(--ink);color:var(--deep);font-weight:700}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px}
+#list button{height:96px;text-align:left;padding:12px;color:#fff;display:flex;flex-direction:column;justify-content:space-between;border-radius:14px;overflow:hidden}
+#list b{line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#list span{font-size:14px;white-space:nowrap}
+#list [aria-current=true]{outline:4px solid var(--sun)}
+.note{color:var(--soft);font-size:14px;margin:18px 0 0}
+</style>
+<label for="q" hidden>Buscar canal</label><input id="q" type="search" aria-label="Buscar canal" placeholder="Buscar canal">
+<nav id="cats" aria-label="Categorias"></nav>
+<section id="list" aria-label="Canais"></section>
+<p class="note" id="count"></p>
+<p class="note">Protótipo de uso pessoal. As listas são de terceiros, e alguns canais podem estar fora do ar ou bloqueados no navegador.</p>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i);
+const COL=['#c8402a','#1f7a8c','#8a4f9e','#b0670f','#2f7d4f','#b03a68','#3f62b5'];
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const parse=t=>{
+  const out=[];let info=null,l0='';
+  for(const raw of t.split(/\r?\n/)){
+    const l=raw.trim();
+    if(l.startsWith('#EXTINF')){
+      const name=l.replace(/"[^"]*"/g,'').split(',').slice(1).join(',').trim();
+      l0=/group-title="([^"]*)"/i.exec(l)?.[1]||'';const g=/group-title="([^"]*)"/i.exec(l);
+      info={name:name||'Sem nome',cat:(g?.[1]||'').split(';')[0].trim()||'Outros'};
+    }else if(l&&l[0]!=='#'){
+      if(info&&!/xxx|adult/i.test(l0)&&/^https?:\/\//i.test(l))out.push({...info,url:l});
+      info=null;
+    }
+  }
+  return out;
+};
+let chans=[],cur=0,cat='Todos',timer,hls,fails=0,run=0,skip=0,favs=new Set(get('favs',[]));
+const color=c=>COL[[...c.cat].reduce((a,x)=>a+x.charCodeAt(0),0)%COL.length];
+const say=t=>$('msg').textContent=t;
+const toggle=o=>{$('form').hidden=!o;$('open').setAttribute('aria-expanded',o);$('open').textContent=o?'Fechar':'Colar lista'};
+const v=$('v');
+function stop(){clearTimeout(timer);hls?.destroy();hls=null;v.pause();v.removeAttribute('src');v.load()}
+function fail(id){
+  if(id!==run)return;stop();run++;fails++;
+  $('tv').className='off';$('big').textContent='Canal não abriu';
+  if(fails<5){$('tag').textContent='Pulando para o próximo…';timer=setTimeout(()=>tune(cur+1,true),1500)}
+  else $('tag').textContent='Escolha outro canal';
+}
+function tune(i,auto){
+  if(!chans.length)return;
+  stop();if(!auto)fails=0;const id=++run;cur=(i+chans.length)%chans.length;
+  const c=chans[cur];$('tv').className='';$('big').textContent=c.name;$('tag').textContent='Abrindo…';
+  const go=()=>v.play().catch(e=>{if(id===run&&e.name==='NotAllowedError'){clearTimeout(timer);$('tv').className='on'}});
+  v.onplaying=()=>{if(id===run){clearTimeout(timer);fails=0;$('tv').className='on'}};
+  v.onerror=()=>{if(!hls)fail(id)};
+  timer=setTimeout(()=>fail(id),15000);
+  const live=!/\.(mp4|webm|mp3|aac)(\?|$)/i.test(c.url),nat=!!v.canPlayType('application/vnd.apple.mpegurl');
+  const apple=nat&&/iPhone|iPad|Macintosh/.test(navigator.userAgent)&&!/Chrome\//.test(navigator.userAgent);
+  if(!apple&&live&&window.Hls?.isSupported()){
+    hls=new Hls();hls.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal)setTimeout(()=>{if(id!==run)return;if(!nat)return fail(id);hls?.destroy();hls=null;v.src=c.url;go()})});
+    hls.on(Hls.Events.MANIFEST_PARSED,go);hls.loadSource(c.url);hls.attachMedia(v);
+  }else{v.src=c.url;go()}
+  draw();
+}
+function draw(){
+  if(!chans.length){$('count').textContent='Carregue uma lista para começar.';return}
+  const f=favs.has(chans[cur].url);
+  $('fav').textContent=f?'Favorito':'Favoritar';$('fav').setAttribute('aria-pressed',f);
+  $('cats').replaceChildren(...['Todos','Favoritos',...new Set(chans.map(x=>x.cat))].map(n=>{
+    const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',n===cat);
+    b.onclick=()=>{cat=n;draw()};return b}));
+  const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),q=norm($('q').value.trim());
+  const hit=chans.map((x,i)=>[x,i]).filter(([x])=>(cat==='Todos'||(cat==='Favoritos'?favs.has(x.url):x.cat===cat))&&norm(x.name).includes(q));
+  $('list').replaceChildren(...hit.slice(0,200).map(([x,i])=>{
+    const b=document.createElement('button'),n=document.createElement('b'),s=document.createElement('span');
+    n.textContent=x.name;s.textContent=(favs.has(x.url)?'★ ':'')+x.cat;b.style.background=color(x);
+    b.setAttribute('aria-current',i===cur);b.append(n,s);
+    b.onclick=()=>{tune(i);$('tv').scrollIntoView({block:'center'})};return b}));
+  $('count').textContent=!hit.length?(cat==='Favoritos'&&!q?'Nenhum favorito ainda. Abra um canal e toque em Favoritar.':'Nenhum canal encontrado.')
+    :hit.length>200?`Mostrando 200 de ${hit.length} canais. Use a busca.`:`${hit.length} ${hit.length===1?'canal':'canais'}`;
+}
+function load(t){
+  let r=parse(t);if(!r.length)return false;
+  const n=r.length;if(location.protocol==='https:')r=r.filter(c=>/^https:/i.test(c.url));skip=n-r.length;if(!r.length)return false;
+  stop();run++;chans=r;cur=0;cat='Todos';$('q').value='';
+  $('tv').className='';$('big').textContent='Escolha um canal';$('tag').textContent=r.length+' canais';draw();return true;
+}
+async function open(t){
+  let link='';
+  if(/^https?:\/\/\S+$/i.test(t)){
+    link=t;say('Carregando…');
+    try{const r=await fetch(t);if(!r.ok)throw 0;t=await r.text()}
+    catch{toggle(true);return say('Não consegui abrir esse link. Confira o endereço e a internet; alguns servidores bloqueiam navegadores.')}
+  }
+  if(t.length>2e7)return say('Lista grande demais (limite de 20 MB).');
+  if(!load(t))return say('Não achei canais nessa lista.');
+  if(link)put('link',link);
+  $('src').value='';toggle(false);say(`Lista carregada: ${chans.length} ${chans.length===1?'canal':'canais'}.`+(skip?` Outros ${skip} foram escondidos porque só abrem no app nativo.`:''));
+}
+$('open').onclick=()=>toggle($('form').hidden);
+const B='https://iptv-org.github.io/iptv/';
+$('br').onclick=()=>open(B+'countries/br.m3u');$('all').onclick=()=>open(B+'index.m3u');
+$('form').onsubmit=e=>{e.preventDefault();const t=$('src').value.trim();t?open(t):say('Cole um link ou o conteúdo da lista.')};
+$('prev').onclick=()=>tune(cur-1);$('next').onclick=()=>tune(cur+1);
+$('play').onclick=()=>{if(!chans.length)return;if(!hls&&!v.getAttribute('src'))tune(cur);else v.paused?v.play().catch(()=>{}):v.pause()};
+v.onplay=v.onpause=()=>$('play').textContent=v.paused?'Assistir':'Pausar';
+$('fav').onclick=()=>{if(!chans.length)return;const u=chans[cur].url;favs.has(u)?favs.delete(u):favs.add(u);put('favs',[...favs]);draw()};
+$('q').oninput=draw;
+$('big').textContent='Cole sua lista';
+const last=get('link','');draw();last?open(last):toggle(true);
+}
+</script></body></html>
